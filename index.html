@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caccia – prova tecnica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.css">
+<style>
+:root{--teal:#0F3D3E;--cream:#FFF6E5;--coral:#FF6B4A;--mint:#3DDC97;--amber:#FFC145;--ink:#1B1B1E}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--teal);color:var(--ink);font:16px/1.45 "Nunito Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,.big{font-family:Fredoka,system-ui,sans-serif}
+button,select,input{font:inherit;font-size:16px}
+button{cursor:pointer;border:2px solid var(--ink);border-radius:999px;background:var(--cream);padding:10px 18px;min-height:44px;font-weight:700;box-shadow:0 3px 0 var(--ink);transition:transform .1s}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+button.on,button.main{background:var(--coral);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+select,input{border:2px solid var(--ink);border-radius:12px;padding:9px 12px;background:#fff;min-height:44px}
+#top{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--teal);color:var(--cream);flex-wrap:wrap}
+#logo{font-family:Fredoka;font-size:26px;font-weight:700;color:var(--cream);margin-right:6px}
+#logo span{color:var(--coral)}
+#card{display:flex;align-items:center;gap:12px;background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-radius:16px;padding:6px 14px 6px 6px}
+#ring{width:48px;height:48px}
+#card .big{font-size:20px;line-height:1.1}
+#count{font-size:14px}
+#count.pop{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.35)}}
+#mly{position:fixed;inset:0;top:var(--top,72px)}
+#draw{position:fixed;inset:0;top:var(--top,72px);z-index:10;display:none;cursor:crosshair;touch-action:none}
+#draw.on{display:block;background:rgba(255,107,74,.06)}
+#box{position:absolute;border:3px dashed var(--coral);background:rgba(255,107,74,.12);display:none;border-radius:4px}
+#bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:21;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
+#attr{position:fixed;left:10px;bottom:calc(var(--bot,62px) + 22px);z-index:21;background:rgba(27,27,30,.78);color:#fff;font-size:13px;padding:6px 10px;border-radius:10px;max-width:60vw}
+#attr a{color:var(--amber)}
+#toast{position:fixed;left:50%;top:calc(var(--top,72px) + 16px);transform:translateX(-50%);z-index:40;background:var(--cream);border:2px solid var(--ink);border-radius:14px;padding:10px 18px;font-weight:700;display:none;box-shadow:0 4px 0 var(--ink);max-width:92vw;text-align:center}
+#toast.ok{background:var(--mint)}#toast.unsure{background:var(--amber)}#toast.no{background:#ffd2c8}
+#drawer{position:fixed;right:0;top:var(--top,72px);bottom:0;width:min(330px,88vw);z-index:30;background:var(--cream);border-left:2px solid var(--ink);transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:2px solid var(--ink)}
+#drawer h2{margin:0;font-size:22px}
+#grid{flex:1;overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start}
+#grid figure{margin:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;position:relative}
+#grid img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+#grid figcaption{font-size:13px;padding:2px 5px;font-weight:700}
+#grid .ok figcaption{background:var(--mint)}#grid .pending figcaption{background:var(--amber)}
+#drawer footer{padding:10px 14px;border-top:2px solid var(--ink);display:flex;gap:8px;flex-wrap:wrap}
+#debug{position:fixed;right:10px;bottom:calc(var(--bot,62px) + 22px);z-index:21;background:rgba(27,27,30,.85);color:#cfe;font:13px/1.4 ui-monospace,monospace;padding:8px 10px;border-radius:10px;max-width:46vw;display:none}
+#debug.show{display:block}
+#debug img{max-width:120px;border:1px solid #fff;display:block;margin-top:4px}
+#modal{position:fixed;inset:0;z-index:50;background:rgba(15,61,62,.92);display:none;align-items:center;justify-content:center;padding:16px}
+#modal.show{display:flex}
+#modal form{background:var(--cream);border:2px solid var(--ink);border-radius:18px;padding:22px;max-width:520px;width:100%}
+#modal h2{margin:0 0 8px;font-size:28px}
+#modal input{width:100%;margin:10px 0}
+#modal p{margin:6px 0;font-size:15px}
+#err{color:#b3261e;font-weight:700}
+#banner{position:fixed;left:0;right:0;bottom:0;z-index:19;background:var(--amber);font-size:13px;padding:3px 10px;text-align:center;display:none}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;background:var(--cream);border:2px solid var(--ink);border-radius:16px;padding:16px 20px;display:none;width:min(360px,90vw);text-align:center}
+#load .track{height:12px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;margin-top:8px;background:#fff}
+#load .fill{height:100%;width:0;background:var(--coral);transition:width .2s}
+@media(max-width:640px){#logo{font-size:20px}#card .big{font-size:16px}#top{gap:6px;padding:8px}#top select,#search{flex:1 1 40%}#q{width:100%}#bar button{padding:8px 12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="logo">Cac<span>cia</span></div>
+  <div id="card">
+    <svg id="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#e5dccb" stroke-width="6"/><circle id="ringFill" cx="24" cy="24" r="20" fill="none" stroke="#FF6B4A" stroke-width="6" stroke-linecap="round" stroke-dasharray="125.7" stroke-dashoffset="125.7" transform="rotate(-90 24 24)"/></svg>
+    <div><div class="big" id="goal">Trova 100 gatti</div><div id="count">0 / 100 · Find 100 cats</div></div>
+  </div>
+  <select id="target" aria-label="Obiettivo / Target"></select>
+  <select id="place" aria-label="Luogo / Place"></select>
+  <form id="search" style="display:flex;gap:6px"><input id="q" placeholder="Cerca un luogo / Search a place" aria-label="Cerca luogo"><button>Vai</button></form>
+</div>
+
+<div id="mly"></div>
+<div id="draw"><div id="box"></div></div>
+
+<div id="bar">
+  <button id="bDraw" class="main">✏️ Disegna / Draw</button>
+  <button id="bJump">🎲 Salta / Jump</button>
+  <button id="bFound">📒 Trovati / Found</button>
+  <button id="bDbg">🛠</button>
+</div>
+<div id="attr">Foto: Mapillary</div>
+<div id="toast"></div>
+<div id="debug"></div>
+<div id="banner">Aperto come file: il modello (~150 MB) non resta in memoria. Meglio aprire con «avvia.command». / Opened as a file: the model is not cached.</div>
+<div id="load"><b id="loadTxt">Carico il riconoscimento… / Loading recognizer…</b><div class="track"><div class="fill" id="loadFill"></div></div></div>
+
+<aside id="drawer" aria-label="Trovati">
+  <header><h2>Trovati / Found</h2><button id="bClose">✕</button></header>
+  <div id="grid"></div>
+  <footer><button id="bExport">Copia JSON / Copy JSON</button><button id="bReset">Svuota / Reset</button><button id="bToken">Cambia chiave / Change token</button></footer>
+</aside>
+
+<div id="modal">
+  <form id="tokForm">
+    <h2>Chiave Mapillary</h2>
+    <p>Incolla qui il tuo <b>Client Token</b> gratuito (comincia con <code>MLY|</code>). Resta salvato solo su questo computer.</p>
+    <p>Paste your free Mapillary <b>Client Token</b>. It stays on this computer only.</p>
+    <p>Lo trovi su <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener">mapillary.com/dashboard/developers</a></p>
+    <input id="tok" type="password" autocomplete="off" placeholder="MLY|…" aria-label="Client token">
+    <p id="err"></p>
+    <button class="main">Inizia a giocare / Start</button>
+  </form>
+</div>
+
+<script type="module">
+{
+const CONFIG={okScore:0.60,okMargin:0.20,unsureScore:0.30,model:'Xenova/clip-vit-base-patch32'};
+const TARGETS=[
+ {id:'cat',it:'gatti',en:'cats',one:'un gatto',prompt:'a cat',goal:100,distractors:['a dog','a bird','a person','a car','a motorcycle','a bag or trash','a plant','a statue','a wall or pavement','a street with buildings']},
+ {id:'flower',it:'fiori',en:'flowers',one:'un fiore',prompt:'flowers',goal:50,distractors:['green leaves','a tree','a person','a car','a wall or pavement','a sign','a street with buildings','the sky']},
+ {id:'fountain',it:'fontane',en:'fountains',one:'una fontana',prompt:'a fountain',goal:20,distractors:['a statue','a car','a person','a tree','a wall or pavement','a door','a street with buildings','a bench']}
+];
+const PLACES=[
+ {n:'Istanbul, Cihangir',b:[28.978,41.029,28.990,41.037]},
+ {n:'Roma, Trastevere',b:[12.465,41.884,12.476,41.892]},
+ {n:'Kotor (Montenegro)',b:[18.766,42.421,18.774,42.427]},
+ {n:'Atene, Plaka',b:[23.724,37.970,23.732,37.976]}
+];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('Memoria piena: questo ritrovamento non è salvato / Storage full','no')}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=store.get('ch.token',''),finds=store.get('ch.finds',[]),tIdx=store.get('ch.target',0),pool=[],bbox=PLACES[0].b,viewer=null,cur=null,clf=null,dbg={};
+const T=()=>TARGETS[tIdx]||TARGETS[0];
+const fit=()=>{const r=document.documentElement.style;r.setProperty('--top',$('top').offsetHeight+'px');r.setProperty('--bot',(innerHeight-$('bar').getBoundingClientRect().top)+'px');viewer?.resize()};
+const fitObs=new ResizeObserver(fit);fitObs.observe($('top'));fitObs.observe($('bar'));addEventListener('resize',fit);
+if(location.protocol==='file:')$('banner').style.display='block';
+
+function toast(msg,cls){const t=$('toast');t.textContent=msg;t.className=cls||'';t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)}
+function showDbg(){$('debug').innerHTML=Object.entries(dbg).map(([k,v])=>k==='crop'?`<img src="${v}" alt="">`:`<div>${esc(k)}: ${esc(v)}</div>`).join('')}
+
+// --- UI targets and places
+$('target').innerHTML=TARGETS.map((t,i)=>`<option value="${i}">${t.it} / ${t.en}</option>`).join('');
+$('target').value=tIdx;
+$('place').innerHTML=PLACES.map((p,i)=>`<option value="${i}">${esc(p.n)}</option>`).join('');
+function renderGoal(bump){const t=T(),n=finds.filter(f=>f.target===t.id&&f.status==='ok').length;
+ $('goal').textContent=`Trova ${t.goal} ${t.it}`;$('count').textContent=`${n} / ${t.goal} · Find ${t.goal} ${t.en}`;
+ $('ringFill').setAttribute('stroke-dashoffset',125.7*(1-Math.min(1,n/t.goal)));
+ if(bump){const c=$('count');c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
+function renderGrid(){const t=T();$('grid').innerHTML=finds.filter(f=>f.target===t.id).slice().reverse().map((f,i)=>`<figure class="${f.status}" data-id="${esc(f.imageId)}"><img src="${esc(f.thumb)}" alt=""><figcaption>${f.status==='ok'?'✔':'?'} ${Math.round(f.score*100)}%</figcaption></figure>`).join('')||'<p>Ancora niente. / Nothing yet.</p>'}
+$('target').onchange=e=>{tIdx=+e.target.value;store.set('ch.target',tIdx);renderGoal();renderGrid()};
+$('place').onchange=e=>{bbox=PLACES[+e.target.value].b;loadPool(true)};
+
+// --- Mapillary Graph API
+const API='https://graph.mapillary.com';
+const FIELDS='id,thumb_2048_url,creator,captured_at,computed_geometry,is_pano';
+async function api(path,params){const u=new URL(API+path);u.searchParams.set('access_token',token);for(const k in params)u.searchParams.set(k,params[k]);
+ const r=await fetch(u);if(r.ok)return r.json();let j={};try{j=await r.json()}catch{}
+ if(r.status===401||r.status===403||j.error?.code===190){askToken('La chiave non funziona. / Token rejected.');throw new Error('token')}
+ throw new Error('HTTP '+r.status+(j.error?.message?' '+j.error.message:''))}
+async function loadPool(jump){let b=bbox.slice();
+ for(let i=0;i<4;i++){
+  try{const j=await api('/images',{bbox:b.join(','),limit:200,fields:'id,is_pano'});pool=(j.data||[]).filter(x=>!x.is_pano).map(x=>x.id)}catch(e){if(e.message==='token')return;toast('Errore di rete / Network error: '+e.message,'no');return}
+  if(pool.length)break;
+  const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,w=(b[2]-b[0])*0.75,h=(b[3]-b[1])*0.75;b=[cx-w,cy-h,cx+w,cy+h]}
+ dbg.pool=pool.length+' foto';showDbg();
+ if(!pool.length){toast('Nessuna foto qui. Prova un altro posto. / No photos here.','no');return}
+ if(jump)jump2();}
+function jump2(){const id=pool[Math.floor(Math.random()*pool.length)];if(viewer)viewer.moveTo(id).catch(()=>{});else if(!starting)startViewer(id)}
+async function imgInfo(id){return api('/'+id,{fields:FIELDS})}
+
+let Viewer,starting=null;
+function startViewer(id){return starting??=(async()=>{try{
+ ({Viewer}=await import('https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.module.js'));
+ viewer=new Viewer({accessToken:token,container:'mly',imageId:id,component:{cover:false}});
+ viewer.on('image',async e=>{const iid=e.image.id;cur=null;try{const info=await imgInfo(iid);if(!viewer||(await viewer.getImage())?.id!==iid)return;cur=info;const y=cur.captured_at?new Date(cur.captured_at).getFullYear():'';
+  $('attr').innerHTML=`Foto: Mapillary, CC BY-SA 4.0 · autore/author ${esc(cur.creator?.username||'?')} · ${y} · <a href="https://www.mapillary.com/app/?pKey=${encodeURIComponent(iid)}" target="_blank" rel="noopener">apri</a>`;
+  if(cur.is_pano)toast('Foto a 360°: qui il riquadro non funziona, premi Salta. / 360° photo: press Jump.','unsure');}catch(err){if(err.message!=='token')toast('Dati della foto non disponibili / Photo data unavailable','no')}});
+ fit();
+}catch(e){toast('Il visore non si carica / Viewer failed: '+e.message,'no')}finally{starting=null}})()}
+
+// --- drawing
+const ov=$('draw'),box=$('box');let p0=null,drawOn=false;
+function setDraw(on){drawOn=on;ov.classList.toggle('on',on);$('bDraw').classList.toggle('on',on);$('bDraw').textContent=on?'✋ Annulla / Cancel':'✏️ Disegna / Draw';box.style.display='none'}
+$('bDraw').onclick=()=>setDraw(!drawOn);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='d'||e.key==='D')setDraw(!drawOn);if(e.key==='Escape')setDraw(false)});
+ov.addEventListener('pointerdown',e=>{const r=ov.getBoundingClientRect();p0=[e.clientX-r.left,e.clientY-r.top];ov.setPointerCapture(e.pointerId);Object.assign(box.style,{left:p0[0]+'px',top:p0[1]+'px',width:0,height:0,display:'block'})});
+ov.addEventListener('pointermove',e=>{if(!p0)return;const r=ov.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ Object.assign(box.style,{left:Math.min(x,p0[0])+'px',top:Math.min(y,p0[1])+'px',width:Math.abs(x-p0[0])+'px',height:Math.abs(y-p0[1])+'px'})});
+ov.addEventListener('pointercancel',()=>{p0=null;box.style.display='none'});
+ov.addEventListener('pointerup',async e=>{if(!p0)return;const r=ov.getBoundingClientRect(),p1=[e.clientX-r.left,e.clientY-r.top],a=p0;p0=null;
+ const x0=Math.min(a[0],p1[0]),x1=Math.max(a[0],p1[0]),y0=Math.min(a[1],p1[1]),y1=Math.max(a[1],p1[1]);
+ if(x1-x0<24||y1-y0<24){toast('Riquadro troppo piccolo / Box too small','no');box.style.display='none';return}
+ setDraw(false);await check([x0,y0,x1,y1]);});
+
+// --- crop
+function loadImg(url){return new Promise((ok,ko)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=ko;i.src=url})}
+async function crop(im,b,maxSide,pad){
+ const img=await loadImg(im.thumb_2048_url);const W=img.naturalWidth,H=img.naturalHeight;
+ const px=(b.x1-b.x0)*pad,py=(b.y1-b.y0)*pad;
+ const sx=Math.max(0,(b.x0-px)*W),sy=Math.max(0,(b.y0-py)*H),sw=Math.min(W,(b.x1+px)*W)-sx,sh=Math.min(H,(b.y1+py)*H)-sy;
+ const k=Math.min(1,maxSide/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+ c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c}
+
+// --- recognizer
+async function getClf(){if(clf)return clf;const L=$('load');L.style.display='block';let pipeline,env;
+ try{({pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1'))}catch(e){L.style.display='none';throw e}
+ try{await caches.open('t')}catch{env.useBrowserCache=false}
+ const files={};const prog=p=>{if(p.status==='progress'&&p.file){files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}$('loadFill').style.width=(t?100*l/t:0)+'%';$('loadTxt').textContent=`Carico il riconoscimento… ${(l/1e6).toFixed(0)} / ${(t/1e6).toFixed(0)} MB`}};
+ const t0=performance.now(),dev='wasm';
+ try{clf=await pipeline('zero-shot-image-classification',CONFIG.model,{dtype:'q8',device:dev,progress_callback:prog})}
+ finally{L.style.display='none'}
+ dbg.backend=dev+' q8';dbg.modelLoad=Math.round(performance.now()-t0)+' ms';showDbg();return clf}
+
+const inside=(p,b)=>p[0]>=b.x0&&p[0]<=b.x1&&p[1]>=b.y0&&p[1]<=b.y1,ctr=b=>[(b.x0+b.x1)/2,(b.y0+b.y1)/2];
+const dist=(a,b)=>{if(!a||!b)return 1e9;const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])/2*k),y=(b[1]-a[1])*k;return 6371e3*Math.hypot(x,y)};
+function findDups(im,b,tid){const ll=im.computed_geometry?.coordinates;return finds.filter(f=>f.target===tid&&(f.imageId===im.id?(iou(f.box,b)>0.3||inside(ctr(b),f.box)||inside(ctr(f.box),b)):dist(f.lngLat,ll)<5&&Math.abs(ctr(f.box)[0]-ctr(b)[0])<0.15))}
+const iou=(a,b)=>{const ix=Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)),iy=Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)),i=ix*iy,u=(a.x1-a.x0)*(a.y1-a.y0)+(b.x1-b.x0)*(b.y1-b.y0)-i;return u?i/u:0};
+
+async function check([x0,y0,x1,y1]){
+ const im=cur;
+ if(!viewer||!im){toast('Aspetta che la foto sia caricata / Wait for the photo','no');return}
+ if(im.is_pano){toast('Foto a 360°: premi Salta / Press Jump','unsure');return}
+ const xm=(x0+x1)/2,ym=(y0+y1)/2,pts=[[x0,y0],[x1,y0],[x0,y1],[x1,y1],[xm,y0],[xm,y1],[x0,ym],[x1,ym]];
+ const bs=(await Promise.all(pts.map(p=>viewer.unprojectToBasic(p).catch(()=>null)))).filter(Boolean);
+ if(bs.length<3){toast("Fuori dall'immagine / Outside image",'no');box.style.display='none';return}
+ const cl=v=>Math.max(0,Math.min(1,v)),b={x0:cl(Math.min(...bs.map(p=>p[0]))),y0:cl(Math.min(...bs.map(p=>p[1]))),x1:cl(Math.max(...bs.map(p=>p[0]))),y1:cl(Math.max(...bs.map(p=>p[1])))};
+ dbg.box=[b.x0,b.y0,b.x1,b.y1].map(v=>v.toFixed(3)).join(' ');
+ if(b.x1-b.x0<0.01||b.y1-b.y0<0.01){toast("Riquadro fuori dall'immagine / Box outside image",'no');box.style.display='none';return}
+ const t=T();
+ const dups=findDups(im,b,t.id);if(dups.some(f=>f.status==='ok')){toast('Già trovato! / Already found','unsure');box.style.display='none';return}
+ let c;try{c=await crop(im,b,448,0.08)}catch(e){toast('Non riesco a leggere la foto / Cannot read photo','no');box.style.display='none';return}
+ let data;try{data=c.toDataURL('image/jpeg',0.9)}catch{toast('Foto protetta dal browser (CORS)','no');return}
+ dbg.crop=data;showDbg();
+ const labels=[t.prompt,...t.distractors,'something else'];let out;const t0=performance.now();
+ try{const model=await getClf();out=await model(data,labels,{hypothesis_template:'a photo of {}'})}
+ catch(e){box.style.display='none';toast('Riconoscimento non disponibile / Recognizer failed: '+e.message,'no');return}
+ dbg.inference=Math.round(performance.now()-t0)+' ms';dbg.top3=out.slice(0,3).map(o=>`${o.label} ${(o.score*100).toFixed(0)}%`).join(' | ');showDbg();
+ const me=out.find(o=>o.label===t.prompt)?.score||0,others=out.filter(o=>o.label!==t.prompt),second=others[0]?.score||0;
+ let status=null;
+ if(out[0].label===t.prompt&&me>=CONFIG.okScore&&me-second>=CONFIG.okMargin)status='ok';else if(me>=CONFIG.unsureScore)status='pending';
+ box.style.display='none';
+ if(!status){toast(`❌ Non sembra ${t.one} (${Math.round(me*100)}%) / Doesn't look like it`,'no');return}
+ let th;try{th=await crop(im,b,96,0.08)}catch{toast('Non riesco a leggere la foto / Cannot read photo','no');return}
+ const old=dups.filter(f=>f.status==='pending'&&f.imageId===im.id);
+ if(status!=='ok'&&(dups.length>old.length||(old.length&&Math.max(...old.map(f=>f.score))>=me))){toast('Già segnalato, in attesa di conferme / Already reported','unsure');return}
+ finds=finds.filter(f=>!(status==='ok'?dups:old).includes(f));
+ finds.push({imageId:im.id,box:b,target:t.id,score:me,status,creator:im.creator?.username||'',capturedAt:im.captured_at||null,lngLat:im.computed_geometry?.coordinates||null,ts:Date.now(),thumb:th.toDataURL('image/jpeg',0.7)});
+ store.set('ch.finds',finds);renderGoal(status==='ok');renderGrid();
+ toast(status==='ok'?`✅ Riconosciuto! ${Math.round(me*100)}% / Recognized`:`🤔 Non sicuro (${Math.round(me*100)}%): servono conferme / Unsure, needs votes`,status==='ok'?'ok':'unsure');
+}
+
+// --- buttons
+$('bJump').onclick=()=>pool.length?jump2():loadPool(true);
+$('bFound').onclick=()=>$('drawer').classList.toggle('open');
+$('bClose').onclick=()=>$('drawer').classList.remove('open');
+$('bDbg').onclick=()=>$('debug').classList.toggle('show');
+$('grid').onclick=e=>{const f=e.target.closest('figure');if(f&&viewer)viewer.moveTo(f.dataset.id).catch(()=>toast('Foto non disponibile','no'))};
+$('bExport').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(finds.map(({thumb,...f})=>f),null,1));toast('Copiato / Copied','ok')}catch{toast('Copia non riuscita','no')}};
+let resetArm=0;$('bReset').onclick=()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();toast('Premi di nuovo per svuotare / Press again to reset','unsure');return}finds=[];store.set('ch.finds',finds);renderGoal();renderGrid();toast('Svuotato / Reset','ok')};
+$('bToken').onclick=()=>askToken('');
+$('search').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));const j=await r.json();
+  if(!j[0]){toast('Luogo non trovato / Not found','no');return}const x=+j[0].lon,y=+j[0].lat;bbox=[x-0.006,y-0.006,x+0.006,y+0.006];loadPool(true)}
+ catch{toast('Ricerca non disponibile / Search unavailable','no')}};
+
+// --- token
+function askToken(msg){$('err').textContent=msg;$('tok').value='';$('modal').classList.add('show');$('tok').focus()}
+$('tokForm').onsubmit=e=>{e.preventDefault();const v=$('tok').value.trim();if(!/^MLY\|/.test(v)){$('err').textContent='Deve cominciare con MLY| / Must start with MLY|';return}
+ token=v;store.set('ch.token',token);$('modal').classList.remove('show');if(viewer){viewer.remove();viewer=null}loadPool(true)};
+
+renderGoal();renderGrid();
+if(token)loadPool(true);else askToken('');
+}
+</script>
+</body>
+</html>
