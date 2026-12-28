@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caccia al tesoro – prova</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--teal:#0F3D3E;--cream:#FFF6E5;--coral:#FF6B4A;--mint:#3DDC97;--amber:#FFC145;--ink:#1B1B1E;--top:64px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--teal);color:var(--ink);font:16px/1.45 "Nunito Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,.big{font-family:Fredoka,system-ui,sans-serif}
+button,select,input{font:inherit;font-size:16px}
+button{cursor:pointer;border:2px solid var(--ink);border-radius:999px;background:var(--cream);padding:10px 18px;min-height:44px;font-weight:700;box-shadow:0 3px 0 var(--ink);transition:transform .1s}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+button.main{background:var(--coral);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+select,input{border:2px solid var(--ink);border-radius:12px;padding:9px 12px;background:#fff;min-height:44px;width:100%}
+#top{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--teal);color:var(--cream);flex-wrap:wrap}
+#logo{font-family:Fredoka;font-size:24px;font-weight:700}
+#logo span{color:var(--amber)}
+.chip{background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-radius:14px;padding:4px 12px;font-weight:700}
+#meter{flex:1 1 220px;display:flex;align-items:center;gap:8px}
+#meter .track{flex:1;height:16px;border:2px solid var(--ink);border-radius:99px;background:linear-gradient(90deg,#7cc6ff,#ffe08a,#ff6b4a);overflow:hidden;position:relative}
+#meter .cover{position:absolute;inset:0 0 0 auto;background:#e9e2d4;transition:width .4s}
+#heat{min-width:96px;font-family:Fredoka;font-size:18px}
+#gview{position:fixed;inset:var(--top) 0 var(--bot,72px) 0}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:var(--teal)}
+#clue{position:fixed;left:12px;top:calc(var(--top) + 12px);z-index:21;background:var(--cream);border:2px solid var(--ink);border-radius:14px;padding:8px 12px;max-width:min(380px,70vw);box-shadow:0 3px 0 var(--ink)}
+#clue b{font-family:Fredoka}
+#arrow{display:inline-block;transition:transform .3s;font-size:22px}
+#toast{position:fixed;left:50%;top:calc(var(--top) + 70px);transform:translateX(-50%);z-index:40;background:var(--cream);border:2px solid var(--ink);border-radius:14px;padding:10px 18px;font-weight:700;display:none;box-shadow:0 4px 0 var(--ink);max-width:92vw;text-align:center}
+.layer{position:fixed;inset:0;z-index:50;background:rgba(15,61,62,.94);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.layer.show{display:flex}
+.card{background:var(--cream);border:2px solid var(--ink);border-radius:20px;padding:22px;max-width:560px;width:100%;box-shadow:0 6px 0 var(--ink)}
+.card h2{margin:0 0 6px;font-size:30px}
+.card p{margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row>*{flex:1 1 160px}
+.muted{font-size:14px;opacity:.8}
+#err,#gerr{color:#b3261e;font-weight:700}
+#win .big{font-size:56px;color:var(--coral);line-height:1}
+#win .treasure{width:120px;height:120px;display:block;margin:6px auto;animation:spin 1.2s ease-out}
+@keyframes spin{from{transform:scale(.2) rotate(-200deg)}to{transform:none}}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+td,th{padding:4px 6px;border-bottom:1px solid #d9cfbd;text-align:left}
+td:last-child,th:last-child{text-align:right}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="logo">Caccia al <span>tesoro</span></div>
+  <div class="chip" id="score">0 punti</div>
+  <div id="meter"><span id="heat">❄️ Freddo</span><div class="track"><div class="cover" id="cover" style="width:100%"></div></div><span id="dist" class="chip">– m</span></div>
+</div>
+<div id="gview"></div>
+<div id="clue"><b id="clueTitle">Pronto?</b><div id="clueText">Scegli dove giocare.</div></div>
+<div id="bar">
+  <button id="bHint">🧭 Aiuto (−50)</button>
+  <button id="bGive">🏳️ Arrenditi / Give up</button>
+  <button id="bMenu">☰ Menu</button>
+</div>
+<div id="toast"></div>
+<div id="load" class="chip">Nascondo il tesoro… / Hiding the treasure…</div>
+
+<div class="layer show" id="menu"><div class="card">
+  <h2>Caccia al tesoro</h2>
+  <p>Abbiamo nascosto un tesoro tra le strade. Cammina in Street View, segui il calore e <b>tocca il tesoro</b> quando lo vedi.</p>
+  <p class="muted">We hid a treasure in the streets. Walk Street View, follow the heat and tap the treasure.</p>
+  <div class="row"><label>Il tuo soprannome / Nickname<input id="nick" maxlength="20" autocomplete="nickname" placeholder="Es. Esploratore"></label></div>
+  <div class="row"><label>Dove / Where<select id="city"></select></label></div>
+  <div class="row"><button class="main" id="bPlay">▶ Caccia libera / Free hunt</button><button id="bDaily">⭐ Sfida del giorno / Daily</button></div>
+  <div class="row"><button id="bBoard">🏆 Classifica / Ranking</button><button id="bKeys">🔑 Chiavi / Keys</button></div>
+  <p class="muted" style="margin-top:12px">Prova tecnica. Più avanti: squadre, amici e account.</p>
+</div></div>
+
+<div class="layer" id="keys"><form class="card" id="keyForm">
+  <h2>Chiave Google</h2>
+  <p><b>Google Street View</b>: la chiave API che comincia con <code>AIza</code>. Te la spiego passo passo in chat.</p>
+  <input id="kG" type="password" autocomplete="off" placeholder="AIza…" aria-label="Google key">
+  <p id="gerr"></p>
+  <p class="muted">Resta salvata solo su questo dispositivo. / Saved on this device only.</p>
+  <div class="row"><button class="main">Salva / Save</button></div>
+</form></div>
+
+<div class="layer" id="win"><div class="card" style="text-align:center">
+  <h2 id="winTitle">Trovato!</h2>
+  <svg class="treasure" id="winIcon" viewBox="0 0 64 64"></svg>
+  <div class="big" id="winPts">+0</div>
+  <p id="winInfo"></p>
+  <div class="row"><button class="main" id="bNext">Prossimo tesoro / Next</button><button id="bWinMenu">Menu</button></div>
+</div></div>
+
+<div class="layer" id="board"><div class="card">
+  <h2>Classifica</h2>
+  <p class="muted">Su questo dispositivo, per ora. La classifica online arriva con gli account.</p>
+  <div id="boardBody"></div>
+  <div class="row"><button id="bBoardClose">Chiudi / Close</button></div>
+</div></div>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3000)}
+const fit=()=>{const r=document.documentElement.style;r.setProperty('--top',$('top').offsetHeight+'px');r.setProperty('--bot',$('bar').offsetHeight+'px');if(window.google&&GG.pano)google.maps.event.trigger(GG.pano,'resize')};const fitObs=new ResizeObserver(fit);fitObs.observe($('top'));fitObs.observe($('bar'));
+
+// ---------- places (centres with good 360° coverage)
+const CITIES=[
+ {n:'Roma, centro',c:[12.4823,41.8986]},{n:'Taormina',c:[15.2866,37.8517]},{n:'Venezia',c:[12.3359,45.4372]},
+ {n:'Parigi / Paris',c:[2.3417,48.8576]},{n:'Londra / London',c:[-0.1276,51.5072]},{n:'Barcellona',c:[2.1744,41.3826]},
+ {n:'Amsterdam',c:[4.8952,52.3702]},{n:'New York',c:[-73.9857,40.7484]},{n:'Tokyo',c:[139.7006,35.6595]},{n:'Sydney',c:[151.2093,-33.8688]}
+];
+$('city').innerHTML=CITIES.map((c,i)=>`<option value="${i}">${esc(c.n)}</option>`).join('');
+
+// ---------- treasures
+const KINDS=[
+ {id:'coin',it:'Moneta d\'oro',en:'Gold coin',w:70,pts:100,show:30,color:'#FFC145',svg:'<circle cx="32" cy="32" r="26" fill="#FFC145" stroke="#1B1B1E" stroke-width="4"/><circle cx="32" cy="32" r="16" fill="none" stroke="#B7791F" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-family="Fredoka" font-size="22" fill="#B7791F">★</text>'},
+ {id:'chest',it:'Scrigno',en:'Chest',w:25,pts:250,show:22,color:'#FF6B4A',svg:'<rect x="8" y="26" width="48" height="30" rx="4" fill="#C0642F" stroke="#1B1B1E" stroke-width="4"/><path d="M8 28 Q32 4 56 28Z" fill="#E07B39" stroke="#1B1B1E" stroke-width="4"/><rect x="28" y="30" width="8" height="10" fill="#FFC145" stroke="#1B1B1E" stroke-width="3"/>'},
+ {id:'gem',it:'Gemma leggendaria',en:'Legendary gem',w:5,pts:500,show:15,color:'#3DDC97',svg:'<path d="M32 6 L54 24 L32 58 L10 24Z" fill="#3DDC97" stroke="#1B1B1E" stroke-width="4"/><path d="M10 24 H54 M22 24 L32 58 L42 24 L32 6 L22 24" fill="none" stroke="#1B1B1E" stroke-width="2"/>'}
+];
+const svgURL=k=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${k.svg}</svg>`);
+
+// ---------- seeded random (daily challenge)
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const daySeed=()=>[...today()].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261);
+
+// ---------- geo helpers
+const R=6371e3,rad=Math.PI/180;
+function dist(a,b){const x=(b[0]-a[0])*rad*Math.cos((a[1]+b[1])/2*rad),y=(b[1]-a[1])*rad;return R*Math.hypot(x,y)}
+function bearing(a,b){const y=Math.sin((b[0]-a[0])*rad)*Math.cos(b[1]*rad),x=Math.cos(a[1]*rad)*Math.sin(b[1]*rad)-Math.sin(a[1]*rad)*Math.cos(b[1]*rad)*Math.cos((b[0]-a[0])*rad);return(Math.atan2(y,x)/rad+360)%360}
+function offset(p,m,deg){const d=m/R,b=deg*rad,la=p[1]*rad,lo=p[0]*rad,la2=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(b)),lo2=lo+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(la2));return[lo2/rad,la2/rad]}
+const DIRS=['nord','nord-est','est','sud-est','sud','sud-ovest','ovest','nord-ovest'];
+const dirName=b=>DIRS[Math.round(b/45)%8];
+
+// ---------- state
+let authFailed=false,giveT=0,keys=store.get('ct.keys',{g:''}),total=store.get('ct.total',0),hunt=null,eng=null;
+$('nick').value=store.get('ct.nick','');$('city').value=store.get('ct.city',0);
+const showScore=()=>$('score').textContent=`${total} punti`;showScore();
+
+// ---------- Google engine (needs a key, loaded on demand)
+const GG={
+ loaded:null,pano:null,svs:null,marker:null,
+ load(){return this.loaded??=new Promise((ok,ko)=>{window.gm_authFailure=()=>{authFailed=true;$('gerr').textContent='La chiave Google non funziona. / Google key rejected.';showLayer('keys')};
+  window.__gready=ok;const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(keys.g)}&v=weekly&callback=__gready`;s.onerror=()=>{this.loaded=null;ko(new Error('Google non raggiungibile'))};document.head.append(s)})},
+ good:d=>d&&(d.links?.length||0)>=1&&/google/i.test(d.copyright||''),
+ nearest(ll,radius){return this.svs.getPanorama({location:{lat:ll[1],lng:ll[0]},radius,source:google.maps.StreetViewSource.OUTDOOR,preference:google.maps.StreetViewPreference.NEAREST}).then(r=>this.good(r.data)?r.data:null,()=>null)},
+ byId(id){return this.svs.getPanorama({pano:id}).then(r=>r.data,()=>null)},
+ ll:d=>[d.location.latLng.lng(),d.location.latLng.lat()],
+ async plan(c,rand){await this.load();this.svs??=new google.maps.StreetViewService();
+  for(let t=0;t<8;t++){const tgt=await this.nearest(offset(c,rand()*500,rand()*360),80);if(!tgt)continue;
+   const tl=this.ll(tgt);let cur=tgt,prev=null,far=null;
+   for(let step=0;step<25&&cur;step++){const d=dist(this.ll(cur),tl);if(d>=80&&cur!==tgt){far=cur;if(d>=80+rand()*100)break}
+    const opts=(cur.links||[]).filter(l=>l.pano&&l.pano!==prev);if(!opts.length)break;
+    const nx=opts[Math.floor(rand()*opts.length)];prev=cur.location.pano;cur=await this.byId(nx.pano)}
+   if(far)return{target:tl,start:far.location.pano,startLL:this.ll(far)}}
+  return null},
+ async open(plan,onMove,onTap){$('gview').style.display='block';
+  if(!this.pano){this.pano=new google.maps.StreetViewPanorama($('gview'),{pano:plan.start,pov:{heading:0,pitch:0},addressControl:false,showRoadLabels:false,fullscreenControl:false,motionTracking:false,motionTrackingControl:false});
+   this.pano.addListener('pov_changed',()=>aim());
+   this.pano.addListener('position_changed',()=>{const p=this.pano.getPosition();if(p)this.onMove?.([p.lng(),p.lat()])})}
+  else this.pano.setPano(plan.start);
+  this.pano.setPov({heading:Math.random()*360,pitch:0});this.onMove=onMove;this.onTap=onTap;this.hide()},
+ show(ll,kind){if(this.marker)return;const s=kind.id==='gem'?90:120;
+  this.marker=new google.maps.Marker({position:{lat:ll[1],lng:ll[0]},map:this.pano,icon:{url:svgURL(kind),scaledSize:new google.maps.Size(s,s)},title:''});
+  this.marker.addListener('click',()=>this.onTap?.(ll,true))},
+ hide(){if(this.marker){this.marker.setMap(null);this.marker=null}}
+};
+
+// ---------- game
+function pickKind(rand){let r=rand()*100;for(const k of KINDS){if((r-=k.w)<0)return k}return KINDS[0]}
+async function startHunt(daily){
+ clearTimeout(giveT);const nick=$('nick').value.trim()||'Esploratore';store.set('ct.nick',nick);
+ store.set('ct.city',+$('city').value);
+ if(!/^AIza/.test(keys.g)){$('gerr').textContent='Serve la chiave Google. / Google key needed.';return showLayer('keys')}
+ const rand=daily?rng(daySeed()):Math.random;
+ const city=daily?CITIES[Math.floor(rand()*CITIES.length)]:CITIES[+$('city').value];
+ eng=GG;hideLayers();$('load').style.display='block';
+ let plan=null;try{plan=await eng.plan(city.c,rand)}catch(e){$('load').style.display='none';toast('Errore: '+e.message);return showLayer('menu')}
+ $('load').style.display='none';
+ if(authFailed){$('gerr').textContent='La chiave Google non funziona. / Google key rejected.';return showLayer('keys')}
+ if(!plan){toast(`Street View non trovato a ${city.n}. Riprova. / No Street View here.`);return showLayer('menu')}
+ if(daily)store.set('ct.dailyDone',today());
+ const kind=pickKind(rand),tll=offset(plan.target,3,rand()*360);
+ hunt={kind,tll,city,daily,t0:Date.now(),steps:0,hints:0,done:false,start:plan.startLL,best:dist(plan.startLL,tll)};
+ $('clueTitle').textContent=`${daily?'⭐ Sfida del giorno · ':''}${kind.it} a ${city.n}`;
+ $('clueText').innerHTML=`Il tesoro è a circa <b>${Math.round(hunt.best/10)*10} m</b> verso <b>${dirName(bearing(plan.startLL,tll))}</b>. Si vede da ${kind.show} m. <span id="arrow"></span>`;
+ try{await eng.open(plan,onMove,onTap)}catch(e){toast('Il visore non si carica: '+e.message);return showLayer('menu')}
+ onMove(plan.startLL);
+}
+function onMove(ll){if(!hunt||hunt.done)return;hunt.steps++;hunt.pos=ll;const d=dist(ll,hunt.tll);
+ const f=Math.max(0,Math.min(1,1-d/Math.max(hunt.best,120)));$('cover').style.width=(100-f*100)+'%';
+ $('dist').textContent=d<hunt.kind.show?'vicino!':`${Math.round(d)} m`;
+ $('heat').textContent=d<15?'🔥 Fuoco!':d<40?'🌶️ Caldo':d<90?'🌤️ Tiepido':'❄️ Freddo';
+ aim();
+ if(d<=hunt.kind.show)eng.show(hunt.tll,hunt.kind);else eng.hide()}
+function aim(){if(!hunt?.hints||!hunt.pos)return;const h=GG.pano?.getPov()?.heading||0;$('arrow').textContent='➤';$('arrow').style.transform=`rotate(${bearing(hunt.pos,hunt.tll)-h-90}deg)`}
+function onTap(ll,direct){if(!hunt||hunt.done||!hunt.pos)return;const near=dist(hunt.pos,hunt.tll)<=hunt.kind.show;
+ if(direct||(near&&dist(ll,hunt.tll)<8))return win();
+ if(near)toast('Quasi! Tocca proprio il tesoro. / Tap the treasure itself.')}
+function win(){hunt.done=true;const sec=(Date.now()-hunt.t0)/1000;
+ const pts=Math.max(10,hunt.kind.pts+Math.max(0,Math.round(300-sec))-hunt.hints*50);
+ total+=pts;store.set('ct.total',total);showScore();
+ const board=store.get('ct.board',[]);board.push({nick:$('nick').value.trim()||'Esploratore',pts,kind:hunt.kind.it,city:hunt.city.n,daily:hunt.daily,day:today(),sec:Math.round(sec)});
+ board.sort((a,b)=>b.pts-a.pts);store.set('ct.board',board.slice(0,50));
+ $('winTitle').textContent=`${hunt.kind.it} trovata!`.replace('Scrigno trovata','Scrigno trovato');
+ $('winIcon').innerHTML=hunt.kind.svg;$('winPts').textContent='+'+pts;
+ $('winInfo').textContent=`${hunt.city.n} · ${Math.round(sec)} secondi · ${hunt.hints} aiuti`;
+ eng.hide();showLayer('win')}
+
+// ---------- layers & buttons
+const LAYERS=['menu','keys','win','board'];
+function hideLayers(){LAYERS.forEach(l=>$(l).classList.remove('show'))}
+function showLayer(id){hideLayers();$(id).classList.add('show');if(id==='keys')$('kG').value=keys.g||''}
+$('bPlay').onclick=()=>startHunt(false);
+$('bDaily').onclick=()=>{if(store.get('ct.dailyDone','')===today()){toast('Sfida di oggi già fatta! Torna domani. / Done today.');return}startHunt(true)};
+$('bNext').onclick=()=>startHunt(false);
+$('bWinMenu').onclick=$('bMenu').onclick=()=>showLayer('menu');
+$('bKeys').onclick=()=>{$('gerr').textContent='';showLayer('keys')};
+$('keyForm').onsubmit=e=>{e.preventDefault();const g=$('kG').value.trim();
+ if(!/^AIza/.test(g)){$('gerr').textContent='Deve cominciare con AIza / Must start with AIza';return}
+ const changed=g!==keys.g||authFailed;keys={g};store.set('ct.keys',keys);if(changed&&GG.loaded){location.reload();return}showLayer('menu')};
+$('bHint').onclick=()=>{if(!hunt||hunt.done)return;if(!hunt.hints){hunt.hints=1;onMove(hunt.pos||hunt.start);hunt.steps--;toast('Segui la freccia! −50 punti')}};
+$('bGive').onclick=()=>{if(!hunt||hunt.done)return;hunt.done=true;eng.show(hunt.tll,hunt.kind);toast(`Era qui, a ${Math.round(dist(hunt.pos||hunt.start,hunt.tll))} m. Nessun punto.`);giveT=setTimeout(()=>showLayer('menu'),3500)};
+$('bBoard').onclick=()=>{const b=store.get('ct.board',[]);
+ $('boardBody').innerHTML=b.length?`<table><tr><th>#</th><th>Chi</th><th>Tesoro</th><th>Punti</th></tr>${b.slice(0,10).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nick)}</td><td>${r.daily?'⭐ ':''}${esc(r.kind)}, ${esc(r.city)}</td><td>${r.pts}</td></tr>`).join('')}</table>`:'<p>Ancora nessun tesoro trovato.</p>';showLayer('board')};
+$('bBoardClose').onclick=()=>showLayer('menu');
+if(!keys.g)showLayer('keys');
+}
+</script>
+</body>
+</html>
