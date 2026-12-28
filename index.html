@@ -149,18 +149,18 @@ $('place').onchange=e=>{bbox=PLACES[+e.target.value].b;loadPool(true)};
 
 // --- Mapillary Graph API
 const API='https://graph.mapillary.com';
-const FIELDS='id,thumb_2048_url,creator,captured_at,computed_geometry,is_pano';
+const FIELDS='id,thumb_2048_url,thumb_original_url,creator,captured_at,computed_geometry,is_pano';
 async function api(path,params){const u=new URL(API+path);u.searchParams.set('access_token',token);for(const k in params)u.searchParams.set(k,params[k]);
  const r=await fetch(u);if(r.ok)return r.json();let j={};try{j=await r.json()}catch{}
  if(r.status===401||r.status===403||j.error?.code===190){askToken('La chiave non funziona. / Token rejected.');throw new Error('token')}
  throw new Error('HTTP '+r.status+(j.error?.message?' '+j.error.message:''))}
 async function loadPool(jump){let b=bbox.slice();
- for(let i=0;i<4;i++){
-  try{const j=await api('/images',{bbox:b.join(','),limit:200,fields:'id,is_pano'});pool=(j.data||[]).filter(x=>!x.is_pano).map(x=>x.id)}catch(e){if(e.message==='token')return;toast('Errore di rete / Network error: '+e.message,'no');return}
+ for(let i=0;i<6;i++){
+  try{let j;const q={bbox:b.join(','),limit:500,fields:'id,is_pano'};try{j=await api('/images',{...q,is_pano:'true'})}catch(e){if(e.message==='token')throw e;if(i>0){pool=[];break}j=await api('/images',q)}pool=(j.data||[]).filter(x=>x.is_pano).map(x=>x.id)}catch(e){if(e.message==='token')return;toast('Errore di rete / Network error: '+e.message,'no');return}
   if(pool.length)break;
-  const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,w=(b[2]-b[0])*0.75,h=(b[3]-b[1])*0.75;b=[cx-w,cy-h,cx+w,cy+h]}
- dbg.pool=pool.length+' foto';showDbg();
- if(!pool.length){toast('Nessuna foto qui. Prova un altro posto. / No photos here.','no');return}
+  const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,w=Math.min(0.025,b[2]-b[0]),h=Math.min(0.025,b[3]-b[1]);if(b[2]-b[0]>=0.05)break;b=[cx-w,cy-h,cx+w,cy+h]}
+ dbg.pool=pool.length+' foto 360°';showDbg();
+ if(!pool.length){toast('Nessuna foto a 360° qui. Prova un altro posto. / No 360° photos here.','no');return}
  if(jump)jump2();}
 function jump2(){const id=pool[Math.floor(Math.random()*pool.length)];if(viewer)viewer.moveTo(id).catch(()=>{});else if(!starting)startViewer(id)}
 async function imgInfo(id){return api('/'+id,{fields:FIELDS})}
@@ -169,9 +169,10 @@ let Viewer,starting=null;
 function startViewer(id){return starting??=(async()=>{try{
  ({Viewer}=await import('https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.module.js'));
  viewer=new Viewer({accessToken:token,container:'mly',imageId:id,component:{cover:false}});
+ viewer.setFilter(['==','cameraType','spherical']).catch(()=>{});
  viewer.on('image',async e=>{const iid=e.image.id;cur=null;try{const info=await imgInfo(iid);if(!viewer||(await viewer.getImage())?.id!==iid)return;cur=info;const y=cur.captured_at?new Date(cur.captured_at).getFullYear():'';
   $('attr').innerHTML=`Foto: Mapillary, CC BY-SA 4.0 · autore/author ${esc(cur.creator?.username||'?')} · ${y} · <a href="https://www.mapillary.com/app/?pKey=${encodeURIComponent(iid)}" target="_blank" rel="noopener">apri</a>`;
-  if(cur.is_pano)toast('Foto a 360°: qui il riquadro non funziona, premi Salta. / 360° photo: press Jump.','unsure');}catch(err){if(err.message!=='token')toast('Dati della foto non disponibili / Photo data unavailable','no')}});
+}catch(err){if(err.message!=='token')toast('Dati della foto non disponibili / Photo data unavailable','no')}});
  fit();
 }catch(e){toast('Il visore non si carica / Viewer failed: '+e.message,'no')}finally{starting=null}})()}
 
@@ -191,12 +192,19 @@ ov.addEventListener('pointerup',async e=>{if(!p0)return;const r=ov.getBoundingCl
 
 // --- crop
 function loadImg(url){return new Promise((ok,ko)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=ko;i.src=url})}
+const imgCache=new Map();
+async function srcImg(im,b){const hi=im.is_pano&&im.thumb_original_url&&(b.x1-b.x0)*2048<224,u=hi?im.thumb_original_url:im.thumb_2048_url;
+ if(!imgCache.has(u)){imgCache.clear();imgCache.set(u,loadImg(u).catch(e=>{imgCache.delete(u);throw e}))}return imgCache.get(u)}
 async function crop(im,b,maxSide,pad){
- const img=await loadImg(im.thumb_2048_url);const W=img.naturalWidth,H=img.naturalHeight;
+ const img=await srcImg(im,b);const W=img.naturalWidth,H=img.naturalHeight,wrap=!!im.is_pano;
  const px=(b.x1-b.x0)*pad,py=(b.y1-b.y0)*pad;
- const sx=Math.max(0,(b.x0-px)*W),sy=Math.max(0,(b.y0-py)*H),sw=Math.min(W,(b.x1+px)*W)-sx,sh=Math.min(H,(b.y1+py)*H)-sy;
- const k=Math.min(1,maxSide/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
- c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c}
+ let sx=(b.x0-px)*W,ex=(b.x1+px)*W;if(!wrap){sx=Math.max(0,sx);ex=Math.min(W,ex)}else if(sx<0){sx+=W;ex+=W}
+ const sy=Math.max(0,(b.y0-py)*H),sh=Math.min(H,(b.y1+py)*H)-sy,sw=ex-sx;
+ const k=Math.min(1,maxSide/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));
+ const g=c.getContext('2d'),w1=Math.min(sw,W-sx);
+ g.drawImage(img,sx,sy,w1,sh,0,0,w1*k,c.height);
+ if(sw>w1)g.drawImage(img,0,sy,sw-w1,sh,w1*k,0,(sw-w1)*k,c.height);
+ return c}
 
 // --- recognizer
 async function getClf(){if(clf)return clf;const L=$('load');L.style.display='block';let pipeline,env;
@@ -210,18 +218,20 @@ async function getClf(){if(clf)return clf;const L=$('load');L.style.display='blo
 
 const inside=(p,b)=>p[0]>=b.x0&&p[0]<=b.x1&&p[1]>=b.y0&&p[1]<=b.y1,ctr=b=>[(b.x0+b.x1)/2,(b.y0+b.y1)/2];
 const dist=(a,b)=>{if(!a||!b)return 1e9;const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])/2*k),y=(b[1]-a[1])*k;return 6371e3*Math.hypot(x,y)};
-function findDups(im,b,tid){const ll=im.computed_geometry?.coordinates;return finds.filter(f=>f.target===tid&&(f.imageId===im.id?(iou(f.box,b)>0.3||inside(ctr(b),f.box)||inside(ctr(f.box),b)):dist(f.lngLat,ll)<5&&Math.abs(ctr(f.box)[0]-ctr(b)[0])<0.15))}
+const sh=(b,d)=>({x0:b.x0+d,x1:b.x1+d,y0:b.y0,y1:b.y1}),dx=(a,b)=>{const d=Math.abs(((a-b)%1+1)%1);return Math.min(d,1-d)};
+function findDups(im,b,tid){const ll=im.computed_geometry?.coordinates;return finds.filter(f=>f.target===tid&&(f.imageId===im.id?[0,1,-1].some(d=>{const c=sh(b,d);return iou(f.box,c)>0.3||inside(ctr(c),f.box)||inside(ctr(f.box),c)}):dist(f.lngLat,ll)<5&&dx(ctr(f.box)[0],ctr(b)[0])<0.15))}
 const iou=(a,b)=>{const ix=Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)),iy=Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)),i=ix*iy,u=(a.x1-a.x0)*(a.y1-a.y0)+(b.x1-b.x0)*(b.y1-b.y0)-i;return u?i/u:0};
 
 async function check([x0,y0,x1,y1]){
  const im=cur;
  if(!viewer||!im){toast('Aspetta che la foto sia caricata / Wait for the photo','no');return}
- if(im.is_pano){toast('Foto a 360°: premi Salta / Press Jump','unsure');return}
  const xm=(x0+x1)/2,ym=(y0+y1)/2,pts=[[x0,y0],[x1,y0],[x0,y1],[x1,y1],[xm,y0],[xm,y1],[x0,ym],[x1,ym]];
  const bs=(await Promise.all(pts.map(p=>viewer.unprojectToBasic(p).catch(()=>null)))).filter(Boolean);
  if(bs.length<3){toast("Fuori dall'immagine / Outside image",'no');box.style.display='none';return}
- const cl=v=>Math.max(0,Math.min(1,v)),b={x0:cl(Math.min(...bs.map(p=>p[0]))),y0:cl(Math.min(...bs.map(p=>p[1]))),x1:cl(Math.max(...bs.map(p=>p[0]))),y1:cl(Math.max(...bs.map(p=>p[1])))};
+ if(im.is_pano){const xs=bs.map(p=>p[0]);if(Math.max(...xs)-Math.min(...xs)>0.5)bs.forEach(p=>{if(p[0]<0.5)p[0]+=1})}
+ const cl=v=>Math.max(0,Math.min(1,v)),clx=v=>im.is_pano?v:cl(v),b={x0:clx(Math.min(...bs.map(p=>p[0]))),y0:cl(Math.min(...bs.map(p=>p[1]))),x1:clx(Math.max(...bs.map(p=>p[0]))),y1:cl(Math.max(...bs.map(p=>p[1])))};
  dbg.box=[b.x0,b.y0,b.x1,b.y1].map(v=>v.toFixed(3)).join(' ');
+ if(b.x1-b.x0>0.5){toast('Riquadro troppo grande / Box too large','no');box.style.display='none';return}
  if(b.x1-b.x0<0.01||b.y1-b.y0<0.01){toast("Riquadro fuori dall'immagine / Box outside image",'no');box.style.display='none';return}
  const t=T();
  const dups=findDups(im,b,t.id);if(dups.some(f=>f.status==='ok')){toast('Già trovato! / Already found','unsure');box.style.display='none';return}
