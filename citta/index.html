@@ -112,7 +112,7 @@ const GOALS=[
  {id:'townhall',it:'il municipio',sign:'Municipio',pts:300,w:4,q:'["amenity"="townhall"]'},
  {id:'church',it:'una chiesa',sign:'Chiesa',pts:150,w:3,q:'["amenity"="place_of_worship"]'},
  {id:'bar',it:'un bar',sign:'Bar',pts:150,w:3,q:'["amenity"~"^(bar|cafe)$"]'},
- {id:'monument',it:'un monumento',sign:'Monumento',pts:250,w:3,q:'["historic"~"^(monument|memorial)$"]'},
+ {id:'monument',it:'un monumento',sign:'Monumento',pts:250,w:3,q:'["historic"="monument"]'},
  {id:'fountain',it:'una fontana',sign:'Fontana',pts:200,w:2,q:'["amenity"="fountain"]'},
  {id:'pharmacy',it:'una farmacia',sign:'Farmacia',pts:150,w:2,q:'["amenity"="pharmacy"]'},
  {id:'post',it:"l'ufficio postale",sign:'Poste',pts:200,w:2,q:'["amenity"="post_office"]'},
@@ -120,7 +120,7 @@ const GOALS=[
  {id:'restaurant',it:'un ristorante',sign:'Ristorante',pts:100,w:2,q:'["amenity"="restaurant"]'}
 ];
 const goalOf=tags=>{if(!tags)return null;const a=tags.amenity,h=tags.historic,t=tags.tourism;
- if(a==='townhall')return'townhall';if(a==='place_of_worship')return'church';if(a==='bar'||a==='cafe')return'bar';if(h==='monument'||h==='memorial')return'monument';
+ if(a==='townhall')return'townhall';if(a==='place_of_worship')return'church';if(a==='bar'||a==='cafe')return'bar';if(h==='monument')return'monument';
  if(a==='fountain')return'fountain';if(a==='pharmacy')return'pharmacy';if(a==='post_office')return'post';if(t==='museum')return'museum';if(a==='restaurant')return'restaurant';return null};
 const G=id=>GOALS.find(g=>g.id===id);
 function fillTowns(){$('town').innerHTML=TOWNS.map((t,i)=>`<option value="${i}">${esc(t.n)}</option>`).join('');$('town').value=Math.min(store.get('tc.town',0),TOWNS.length-1)}
@@ -205,8 +205,9 @@ async function build(town,rand,daily){
   h=Math.min(h,60);const sh=new THREE.Shape(poly.map(p=>new THREE.Vector2(p[0],-p[1])));
   let g;try{g=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false})}catch{continue}
   g.rotateX(-Math.PI/2);
-  const mine=tgts.filter(t=>(t.c.e.type==='way'&&t.c.e.id===s.way)||(t.c.e.type==='relation'&&t.c.e.id===s.rel)||(t.c.e.type==='node'&&!t.bb&&inPoly(t.p[0],t.p[1],poly)));
+  let mine=tgts.filter(t=>(t.c.e.type==='way'&&t.c.e.id===s.way)||(t.c.e.type==='relation'&&t.c.e.id===s.rel)||(t.c.e.type==='node'&&!t.bb&&inPoly(t.p[0],t.p[1],poly)));
   const gid=goalOf(e.tags);
+  if(!mine.length&&gid===goal.id){const t={c:{e:{type:'way',id:s.way??s.rel,tags:e.tags}},p:centroid(poly),bb:null};tgts.push(t);mine=[t]}
   col.set(e.tags.building==='church'||gid==='church'?'#f3ead7':palette[e.id%palette.length]);const n=g.attributes.position.count,ca=new Float32Array(n*3),nm=g.attributes.normal,roof=new THREE.Color(e.id%3?'#b8573d':'#a9a39a'),uv=g.attributes.uv;
   for(let i=0;i<n;i++){const top=nm.getY(i)>0.9,c=top?roof:col;ca[i*3]=c.r;ca[i*3+1]=c.g;ca[i*3+2]=c.b;if(top)uv.setXY(i,0.1,0.1)}g.setAttribute('color',new THREE.BufferAttribute(ca,3));
   const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),bb={poly,minx:Math.min(...xs),maxx:Math.max(...xs),minz:Math.min(...zs),maxz:Math.max(...zs),h};
@@ -221,9 +222,9 @@ async function build(town,rand,daily){
  for(const c of cands){if(c.g===goal.id||c.e.type!=='node')continue;const p=P(c.lat,c.lon);if(Math.hypot(p[0],p[1])>R)continue;
   const s=makeSign(G(c.g).sign,'#FFF6E5');s.position.set(p[0],roofAt(p[0],p[1]),p[1]);s.visible=false;world.add(s);signs.push(s)}
  // the goal places: yellow signs, and a small object where there is no building
- let objs=0;for(const t of tgts){let y;
+ let objs=0;for(const t of tgts.slice()){let y;
   if(t.bb){const c=t.c.e.type==='node'?t.p:centroid(t.bb.poly);y=Math.min(t.bb.h,12)+2.4;t.sp=c}
-  else{if(objs++>40)continue;const kind=goal.id==='fountain'?new THREE.CylinderGeometry(2.2,2.6,1.1,20):goal.id==='monument'?new THREE.BoxGeometry(1.6,5,1.6):new THREE.BoxGeometry(3,3,3);
+  else{if(objs++>40){tgts.splice(tgts.indexOf(t),1);continue}const kind=goal.id==='fountain'?new THREE.CylinderGeometry(2.2,2.6,1.1,20):goal.id==='monument'?new THREE.BoxGeometry(1.6,5,1.6):new THREE.BoxGeometry(3,3,3);
    const m=new THREE.Mesh(kind,new THREE.MeshLambertMaterial({color:goal.id==='fountain'?'#7cc6ff':goal.id==='monument'?'#cfc8b8':'#FF6B4A'}));m.position.set(t.p[0],goal.id==='monument'?2.5:goal.id==='fountain'?0.55:1.5,t.p[1]);m.userData.target=true;world.add(m);targetObjs.push(m);y=6;t.sp=t.p}
   const s=makeSign(goal.sign,'#FFC145');s.userData.target=true;s.position.set(t.sp[0],y,t.sp[1]);s.visible=false;world.add(s);targetObjs.push(s);signs.push(s);
   t.edge=t.bb?t.bb.poly:[t.p]}
